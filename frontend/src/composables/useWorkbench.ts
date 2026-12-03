@@ -8,6 +8,9 @@ import {
   runAction as applyAction,
   loadStationMap,
   loadRedTidePanel,
+  openStartRequest,
+  signStartRequest,
+  startStartRequest,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
 
@@ -114,6 +117,67 @@ export function useWorkbench(moduleKey: string) {
     }
   }
 
+  // 模型模拟：启跑申请面板（凭原开始请求续办、签认/复确认、开跑）
+  const startRequestStates = ref<Record<number, any>>({})
+  const startRequestMessages = ref<Record<number, string>>({})
+
+  async function openStartRequestPanel(row: EntryRow) {
+    const id = Number(row.id)
+    startRequestMessages.value[id] = ''
+    try {
+      const result = await openStartRequest(id)
+      if (result.state) startRequestStates.value[id] = result.state
+      startRequestMessages.value[id] = result.message || ''
+    } catch (error) {
+      startRequestMessages.value[id] = error instanceof Error ? error.message : '开始请求打开失败'
+    }
+  }
+
+  async function signCandidate(row: EntryRow) {
+    const id = Number(row.id)
+    startRequestMessages.value[id] = ''
+    try {
+      let state = startRequestStates.value[id]
+      if (!state) {
+        const opened = await openStartRequest(id)
+        if (opened.state) {
+          state = opened.state
+          startRequestStates.value[id] = state
+        }
+      }
+      const requestId = state?.request?.id
+      if (!requestId) throw new Error('尚未建立开始请求')
+      const result = await signStartRequest(requestId)
+      if (result.state) startRequestStates.value[id] = result.state
+      startRequestMessages.value[id] = result.message || ''
+    } catch (error) {
+      startRequestMessages.value[id] = error instanceof Error ? error.message : '签认失败'
+    }
+  }
+
+  async function startRun(row: EntryRow) {
+    const id = Number(row.id)
+    startRequestMessages.value[id] = ''
+    try {
+      let state = startRequestStates.value[id]
+      if (!state) {
+        const opened = await openStartRequest(id)
+        if (opened.state) {
+          state = opened.state
+          startRequestStates.value[id] = state
+        }
+      }
+      const requestId = state?.request?.id
+      if (!requestId) throw new Error('尚未建立开始请求')
+      const result = await startStartRequest(requestId)
+      if (result.state) startRequestStates.value[id] = result.state
+      startRequestMessages.value[id] = result.message || ''
+      if (result.ok) await reload()
+    } catch (error) {
+      startRequestMessages.value[id] = error instanceof Error ? error.message : '开跑失败'
+    }
+  }
+
   async function loadPanelData() {
     if (meta.key === 'station_register') {
       try {
@@ -170,6 +234,11 @@ export function useWorkbench(moduleKey: string) {
     openCreate,
     submitCreate,
     runAction,
+    startRequestStates,
+    startRequestMessages,
+    openStartRequestPanel,
+    signCandidate,
+    startRun,
     reload,
   }
 }

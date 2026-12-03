@@ -85,9 +85,15 @@ def get_entry(module: str, entry_id: int) -> dict[str, Any]:
 @router.post("/{module}", response_model=ActionResult)
 def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     service = require_service(module)
-    entry, missing = service.create_entry(payload.values)
+    entry, missing, deduplicated = service.create_entry(payload.values)
     if missing:
         return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
+    if deduplicated:
+        return ActionResult(
+            ok=True,
+            message=f"{service.ENTITY}重复上报已去重，恢复原记录 #{entry['id']}",
+            entry=entry,
+        )
     return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
 
 

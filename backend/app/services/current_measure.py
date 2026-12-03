@@ -13,6 +13,8 @@ class CurrentMeasureService(BaseModuleService):
     ACTION_HOLD = None
     LIST_FIELDS = ["测量站点", "流速数据", "流向数据", "测量层次", "测量方法", "测量人", "测量时间", "备注说明"]
     REQUIRED_FIELDS = ["测量站点", "流速数据", "流向数据"]
+    # 同一笔海流数据按站点+时间+流速+流向识别，断线重报只计一次。
+    DEDUP_FIELDS = ["测量站点", "测量时间", "流速数据", "流向数据"]
     STATUS_ORDER = ["待测量", "已测量", "已校验", "数据异常"]
     ACTION_RULES = {"开始测量": "已测量", "提交数据": "已校验", "校验数据": "数据异常"}
     NEGATIVE_ACTIONS = []

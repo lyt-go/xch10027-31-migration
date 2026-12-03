@@ -15,6 +15,8 @@ class BaseModuleService:
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
     ACTION_HOLD = None
+    # 业务去重键：断线重报同一笔业务数据时按这些字段识别，查询和计算各看到一次。
+    DEDUP_FIELDS: list[str] = []
 
     def list_entries(
         self,
@@ -44,25 +46,33 @@ class BaseModuleService:
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
         return store.find(self.MODULE, entry_id)
 
-    def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+    def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str], bool]:
         with store.edit(self.MODULE):
             return self._create_entry(values)
 
-    def _create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+    def _create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str], bool]:
         missing = [
             field for field in self.REQUIRED_FIELDS
             if not str(values.get(field) or "").strip()
         ]
         if missing:
-            return None, missing
+            return None, missing, False
         rows = store.rows(self.MODULE)
+        if self.DEDUP_FIELDS:
+            for row in rows:
+                if all(
+                    str(row.get(field) or "").strip() == str(values.get(field) or "").strip()
+                    for field in self.DEDUP_FIELDS
+                ):
+                    # 同一笔业务数据重报：返回原记录，不重复登记。
+                    return row, [], True
         entry = {"id": max((int(row.get("id", 0)) for row in rows), default=0) + 1}
         entry.update({field: values.get(field) for field in self.LIST_FIELDS})
         entry["status"] = self.STATUS_ORDER[0]
         entry["pending"] = True
         entry["abnormal"] = False
         rows.append(entry)
-        return entry, []
+        return entry, [], False
 
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):

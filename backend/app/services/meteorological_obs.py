@@ -13,6 +13,8 @@ class MeteorologicalObsService(BaseModuleService):
     ACTION_HOLD = None
     LIST_FIELDS = ["观测站点", "风速读数", "风向数据", "气温读数", "气压读数", "相对湿度", "观测时间", "备注说明"]
     REQUIRED_FIELDS = ["观测站点", "风速读数", "风向数据"]
+    # 同一笔气象数据按站点+时间+风速+风向识别，断线重报只计一次。
+    DEDUP_FIELDS = ["观测站点", "观测时间", "风速读数", "风向数据"]
     STATUS_ORDER = ["待观测", "已记录", "已同步", "恶劣海况"]
     ACTION_RULES = {"记录数据": "已记录", "同步上传": "已同步", "标记恶劣": "恶劣海况"}
     NEGATIVE_ACTIONS = []

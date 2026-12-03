@@ -75,3 +75,24 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 水文观测存储迁移
+
+- `current_measure`（海流测量）与 `meteorological_obs`（海气观测）的存量已从整模块 JSON
+  迁移为可逐条更新的 SQLite 记录（`module_records` 表），首次启动自动原子迁移，
+  条目编号、测量时间与站点引用全部保留，旧链接 `GET /api/{module}/{id}` 照常打开原记录。
+- 迁移状态持久化在 `migration_state` 表，通过迁移控制接口暂停/恢复/回切：
+  `GET /api/admin/migration`、`POST /api/admin/migration/{module}/pause|resume|rollback`。
+  每次切换都是整体原子同步，读写始终只面向一份存储，不会把两边尚未齐全的数据凑在一起。
+- 两个水文模块按业务键（站点+时间+读数）去重：断线重报同一笔数据时返回原记录，
+  查询和计算各看到一次；迁移中止后重新打开工作台，可从原上报接口追回没返回的记录。
+
+## 模型模拟启跑工作流
+
+- 一个模拟记录对应一个开始请求（原申请），凭 `POST /api/model_simulation/{id}/start-request`
+  打开续办；同站气象+海流齐全才构成完整候选并被受理，重送去重后不会重复受理。
+- `POST /api/model_simulation/start-requests/{rid}/sign` 签认完整候选（窗口补报令本轮进入
+  复确认时在此补签），`POST .../start` 实际启跑；配对输入材料记录由哪次确认取得资格，
+  同一申请不能开跑两次。通用动作「开始模拟」「签认候选」走同一套资格校验。
+- 端到端验证：`python3 scripts/verify_hydro_migration.py`（自建临时库起服务，覆盖迁移、
+  去重、受理/签认/复确认/开跑、中止追回与回切共 59 项检查）。

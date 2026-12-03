@@ -46,6 +46,33 @@ export async function runAction(
   return await response.json()
 }
 
+/** 模型模拟：凭原开始请求打开（续办），返回申请与配对受理状态 */
+export async function openStartRequest(entryId: number): Promise<any> {
+  const response = await request(`/api/model_simulation/${entryId}/start-request`, {
+    method: 'POST',
+    body: '{}',
+  })
+  return await response.json()
+}
+
+/** 模型模拟：签认完整候选（窗口补报后需复确认时即为补签） */
+export async function signStartRequest(requestId: number): Promise<any> {
+  const response = await request(`/api/model_simulation/start-requests/${requestId}/sign`, {
+    method: 'POST',
+    body: '{}',
+  })
+  return await response.json()
+}
+
+/** 模型模拟：实际启跑（须持有仍有效的签认，同一申请不能开跑两次） */
+export async function startStartRequest(requestId: number): Promise<any> {
+  const response = await request(`/api/model_simulation/start-requests/${requestId}/start`, {
+    method: 'POST',
+    body: '{}',
+  })
+  return await response.json()
+}
+
 export async function downloadEntries(
   key: string,
   filters: Record<string, string> = {},

@@ -72,6 +72,55 @@
         </article>
       </div>
     </div>
+    <!-- 模型模拟：启跑申请与配对签认面板 -->
+    <div v-if="meta.key === 'model_simulation'" class="sim-panel">
+      <h3 class="dash-title">启跑申请与配对签认</h3>
+      <article v-for="row in rows" :key="String(row.id)" class="sim-card">
+        <div class="sim-card-head">
+          <strong>#{{ row.id }} {{ row['模拟主题'] }}</strong>
+          <span class="sim-status-tag">{{ row.status }}</span>
+        </div>
+        <div class="sim-actions">
+          <button class="btn" type="button" :data-testid="`open-start-request-${row.id}`" @click="openStartRequestPanel(row)">
+            打开开始请求
+          </button>
+          <template v-if="startRequestStates[Number(row.id)]">
+            <button class="btn" type="button" :data-testid="`sign-candidate-${row.id}`" @click="signCandidate(row)">
+              签认完整候选
+            </button>
+            <button
+              class="btn primary"
+              type="button"
+              :data-testid="`start-run-${row.id}`"
+              :disabled="!startRequestStates[Number(row.id)].can_start"
+              @click="startRun(row)"
+            >
+              开跑
+            </button>
+          </template>
+        </div>
+        <div v-if="startRequestStates[Number(row.id)]" class="sim-state">
+          <span>申请状态：{{ startRequestStates[Number(row.id)].request.status }}</span>
+          <span>关联站点：{{ startRequestStates[Number(row.id)].request.station }}</span>
+          <span v-if="startRequestStates[Number(row.id)].needs_reconfirm" class="reconfirm-badge">需复确认</span>
+          <span v-else-if="startRequestStates[Number(row.id)].qualified" class="qualified-badge">已取得运行资格</span>
+          <span v-else class="unqualified-badge">尚未取得运行资格</span>
+          <ul class="pairing-list">
+            <li v-for="pairing in startRequestStates[Number(row.id)].pairings" :key="pairing.id">
+              配对#{{ pairing.id }}：均值 {{ pairing.mean_flow }}m/s，
+              海流 {{ pairing.current_ids.length }} 条 / 气象 {{ pairing.meteo_ids.length }} 条，
+              {{ pairing.status }}<span v-if="pairing.qualified_by">（资格来自确认#{{ pairing.qualified_by }}）</span>
+            </li>
+          </ul>
+          <p v-if="startRequestStates[Number(row.id)].adopted" class="adopted-line">
+            实际采用：配对#{{ startRequestStates[Number(row.id)].adopted['配对编号'] }}，
+            海流条目 {{ startRequestStates[Number(row.id)].adopted['海流条目'].join('、') }}，
+            均值 {{ startRequestStates[Number(row.id)].adopted['平均流速'] }}m/s
+          </p>
+        </div>
+        <p v-if="startRequestMessages[Number(row.id)]" class="sim-message">{{ startRequestMessages[Number(row.id)] }}</p>
+      </article>
+    </div>
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -174,6 +223,12 @@ const {
   openCreate,
   submitCreate,
   runAction,
+  startRequestStates,
+  startRequestMessages,
+  openStartRequestPanel,
+  signCandidate,
+  startRun,
+  reload,
 } = useWorkbench(props.moduleKey)
 </script>
 
@@ -315,5 +370,81 @@ const {
 .cross-links-cell .cross-link-tag {
   display: block;
   margin: 1px 0;
+}
+.sim-panel {
+  background: linear-gradient(135deg, #eef6ee 0%, #f4faf4 100%);
+  border: 1px solid #c4dfc4;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.sim-card {
+  background: #fff;
+  border-radius: 6px;
+  padding: 10px 12px;
+  border-left: 3px solid #27ae60;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.sim-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.sim-status-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #e8f8f0;
+  color: #27ae60;
+}
+.sim-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.sim-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: #555;
+}
+.reconfirm-badge {
+  background: #fef5e7;
+  color: #e67e22;
+  border: 1px solid #f39c12;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.qualified-badge {
+  background: #e8f8f0;
+  color: #27ae60;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.unqualified-badge {
+  background: #f5f5f5;
+  color: #7f8c8d;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.pairing-list {
+  width: 100%;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: #666;
+}
+.adopted-line {
+  width: 100%;
+  margin: 4px 0 0;
+  color: #1a5276;
+  font-weight: 600;
+}
+.sim-message {
+  margin: 6px 0 0;
+  color: #c0392b;
+  font-size: 12px;
 }
 </style>
